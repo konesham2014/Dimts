@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  # apps/* and spikes/* are added by the batch that first creates them.
+
+# Install-script safeguard: no dependency may run a build/install script unless listed here.
+# Empty on purpose; see docs/architecture/dependency-selection.md.
+allowBuilds: {}

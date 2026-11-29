@@ -1,0 +1,10 @@
+{
+  "name": "@dimts/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared repository configuration and the repository-invariant tests. No product code.",
+  "exports": {
+    "./eslint": "./eslint.mjs"
+  }
+}
