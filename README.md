@@ -2,7 +2,7 @@
 
 The next-generation Dimts foundation. **Batch 0: repository skeleton and tooling only.** There is no application code yet.
 
-Master design: Phase 0 Architecture Blueprint v1.1 plus the accepted Workstream 2 amendments (C1 to C9). See [docs/architecture/README.md](docs/architecture/README.md).
+Master design (version-controlled here, with the precedence order): [docs/architecture/README.md](docs/architecture/README.md). It contains Blueprint v1.1, the Workstream 2 plan, and the accepted corrections and clarifications.
 
 ## Quick start (Windows PowerShell)
 
@@ -31,9 +31,9 @@ pnpm verify                           # type check, lint, format, boundaries, te
 
 ```
 .dependency-cruiser.cjs   module dependency matrix and package boundaries (C2)
-.githooks/                pre-commit secret scan
+.githooks/                pre-commit secret scan of staged content
 docs/adr/                 ADR template and ADR-001 to ADR-023
-docs/architecture/        design index, dependency selection record
+docs/architecture/        master design (blueprint, plan, accepted clarifications), dependency and licence records
 docs/onboarding/          Windows setup
 docs/port-ledger.md       what was ported from the prototype, and how it was checked
 packages/config/          shared ESLint config and repository-invariant tests
@@ -47,4 +47,4 @@ Packages and apps are created by the batch that first needs them, never earlier.
 - Node and pnpm versions are pinned; a wrong runtime is refused at install (`engine-strict`) and by `pnpm verify`.
 - Dependency install scripts are disabled (`ignore-scripts=true`); the allow-list is empty.
 - Exact dependency versions and a committed lockfile.
-- `.env` files, keys and certificates are git-ignored; a secret scanner runs before every commit.
+- `.env` files, keys and certificates are git-ignored; a secret scanner runs before every commit on the exact staged content, with its rules fixed in the script, and refuses the commit if anything goes wrong.

@@ -1,11 +1,41 @@
 # Architecture index
 
-The master design is the Phase 0 Architecture Blueprint v1.1 and the Workstream 2 Engineering Plan (corrections C1 to C9, accepted 2026-11-29). Both are kept as living documents outside this repository for now; exporting them here is a later documentation task.
+The master architecture is kept in this repository as version-controlled Markdown, independent of any hosted document.
 
-- Blueprint v1.1: https://claude.ai/artifact/LeqzU3MzbCmJtX9W3xkWBH
-- Workstream 2 plan: https://claude.ai/artifact/JAPrWF19doFa5Z87tU6BpE
+| File                                                       | What it is                                                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [accepted-clarifications.md](./accepted-clarifications.md) | The owner's accepted corrections C1 to C9 and the seven accepted clarifications, verbatim   |
+| [workstream-2-plan.md](./workstream-2-plan.md)             | Workstream 2 Engineering Plan and Blueprint Corrections (applies C1 to C9, spikes, batches) |
+| [blueprint-v1.1.md](./blueprint-v1.1.md)                   | Phase 0 Architecture Blueprint v1.1 (conditionally approved master design)                  |
+| [dependency-selection.md](./dependency-selection.md)       | Toolchain versions and their justification                                                  |
+| [licences.md](./licences.md)                               | Licence exceptions among development dependencies                                           |
+| [../adr/](../adr/README.md)                                | Architecture decision records                                                               |
 
-Where the two differ, the Workstream 2 plan wins. Decisions are recorded in [../adr/](../adr/README.md). Versions and their justification: [dependency-selection.md](./dependency-selection.md).
+## Precedence
+
+When documents disagree, the higher one wins:
+
+1. [accepted-clarifications.md](./accepted-clarifications.md): the owner's accepted corrections and clarifications (and any later written instruction from the owner).
+2. [workstream-2-plan.md](./workstream-2-plan.md): states which v1.1 sections each correction supersedes.
+3. [blueprint-v1.1.md](./blueprint-v1.1.md).
+4. v1.0 of the blueprint: superseded in full by v1.1 and not kept.
+
+The next consolidated blueprint revision (v1.2) has not been written. Until it is, read v1.1 together with the plan. One wording rule overrides both documents (clarification 5): modules may depend on authorised earlier foundational modules, never later ones, and the explicit matrix below is what is enforced.
+
+## Provenance of the copies
+
+`blueprint-v1.1.md` and `workstream-2-plan.md` were exported unchanged from the original documents (Claude Docs, 2026-12-03) using the document service's Markdown export. Not recreated from memory. Integrity:
+
+| File                 | Bytes | SHA-256                                                            |
+| -------------------- | ----- | ------------------------------------------------------------------ |
+| blueprint-v1.1.md    | 86307 | `b7d93612419a1d49d7e1d36637b6ac6d238f4eb241f4c852b7bb0756dbd027a7` |
+| workstream-2-plan.md | 81230 | `3d78c1358d980604146b8c9f30994ffa4d12a10c5f38e027da63644307b22754` |
+
+Known limitations of the export (the originals are unchanged):
+
+- **Diagrams were not exported.** The export replaces each embedded diagram with a text placeholder: two in v1.1 (system architecture, line 198; roadmap, line 704) and one in the plan (corrected roadmap dependencies, line 80). The tables beside them carry the same content (the plan says its roadmap diagram is drawn from its table). Original diagrams: v1.1 https://claude.ai/artifact/LeqzU3MzbCmJtX9W3xkWBH and plan https://claude.ai/artifact/JAPrWF19doFa5Z87tU6BpE.
+- A date and an author mention in each header are kept as plain text.
+- The plan's own text still says "Dependencies only point down this table" in C2; clarification 5 corrects the wording as described above.
 
 ## Module dependency rule
 

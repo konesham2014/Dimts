@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { satisfies } from './lib/versions.mjs';
+import { classifyVersion, pinProblems, satisfies } from './lib/versions.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -16,11 +16,44 @@ const installOnly = process.argv.includes('--install');
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { encoding: 'utf8', shell: isWindows, timeout: 20000 });
   if (r.error || r.status !== 0) return null;
-  return r.stdout.trim().split(/\r?\n/)[0] ?? '';
+  const lines = r.stdout.trim().split(/\r?\n/).filter(Boolean);
+  return lines[lines.length - 1] ?? '';
 }
 
 /** @type {{ name: string, ok: boolean, required: boolean, detail: string, fix?: string }[]} */
 const results = [];
+
+/** Why a version string was refused: wrong range, prerelease, or unparseable. */
+/** @param {string} v @param {string} range */
+function whyRefused(v, range) {
+  const kind = classifyVersion(v);
+  if (kind === 'prerelease')
+    return `"${v}" is a prerelease or build version, which is not accepted`;
+  if (kind === 'malformed') return `"${v}" is not a valid MAJOR.MINOR.PATCH version`;
+  return `${v} is outside the supported range ${range}`;
+}
+
+// 0. Repository pins must agree with the supported ranges (exact pin = lower bound of range).
+const nodePin = readFileSync(join(root, '.nvmrc'), 'utf8').trim();
+const nodeNvm2 = readFileSync(join(root, '.node-version'), 'utf8').trim();
+const pnpmPin = String(pkg.packageManager).replace(/^pnpm@/, '');
+const configProblems = [
+  ...pinProblems(nodePin, String(pkg.engines.node)).map((p) => `Node: ${p}`),
+  ...(nodeNvm2 === nodePin
+    ? []
+    : [`Node: .node-version (${nodeNvm2}) differs from .nvmrc (${nodePin})`]),
+  ...pinProblems(pnpmPin, String(pkg.engines.pnpm)).map((p) => `pnpm: ${p}`),
+];
+results.push({
+  name: 'Repository version pins',
+  ok: configProblems.length === 0,
+  required: true,
+  detail:
+    configProblems.length === 0
+      ? `Node ${nodePin} and pnpm ${pnpmPin} are exact pins and the lower bounds of the supported ranges`
+      : configProblems.join('; '),
+  fix: 'Fix .nvmrc, .node-version, package.json "engines" and "packageManager" so they agree.',
+});
 
 // 1. Node.js
 const nodeRange = String(pkg.engines.node);
@@ -30,14 +63,14 @@ results.push({
   ok: nodeOk,
   required: true,
   detail: nodeOk
-    ? `v${process.versions.node} (required ${nodeRange})`
-    : `v${process.versions.node} is NOT supported. This repository requires Node ${nodeRange}.`,
-  fix: 'Install the pinned Node version from https://nodejs.org (LTS 26.x), then open a new terminal. See docs/onboarding/windows-setup.md.',
+    ? `v${process.versions.node} (supported ${nodeRange}${process.versions.node === nodePin ? ', matches the pin' : `; the pin is ${nodePin}, this compatible release is allowed`})`
+    : `${whyRefused(process.versions.node, nodeRange)}. This repository requires Node ${nodeRange}.`,
+  fix: `Install Node ${nodePin} or a later 26.x release from https://nodejs.org (LTS), then open a new terminal. See docs/onboarding/windows-setup.md.`,
 });
 
 // 2. pnpm
 const pnpmRange = String(pkg.engines.pnpm);
-const pinned = String(pkg.packageManager).replace(/^pnpm@/, '');
+const pinned = pnpmPin;
 const pnpmVersion = run('pnpm', ['--version']);
 if (pnpmVersion === null) {
   results.push({
@@ -54,8 +87,8 @@ if (pnpmVersion === null) {
     ok,
     required: true,
     detail: ok
-      ? `v${pnpmVersion} (required ${pnpmRange}, pinned ${pinned})`
-      : `v${pnpmVersion} is NOT supported. Required ${pnpmRange} (pinned ${pinned}).`,
+      ? `v${pnpmVersion} (supported ${pnpmRange}${pnpmVersion === pinned ? ', matches the pin' : `; the pin is ${pinned}, this compatible release is allowed`})`
+      : `${whyRefused(pnpmVersion, pnpmRange)}. Supported ${pnpmRange} (pinned ${pinned}).`,
     fix: `Run "npm install -g pnpm@${pinned}".`,
   });
 }

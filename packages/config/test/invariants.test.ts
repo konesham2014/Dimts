@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,18 +8,23 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 const json = (p: string) => JSON.parse(read(p)) as Record<string, unknown>;
 
 describe('repository invariants (Batch 0)', () => {
-  it('pins the same Node version in .nvmrc, .node-version and engines', () => {
+  it('pins the same exact Node version in .nvmrc and .node-version, and it is the engines lower bound', () => {
     const nvmrc = read('.nvmrc').trim();
+    expect(nvmrc).toMatch(/^\d+\.\d+\.\d+$/);
     expect(read('.node-version').trim()).toBe(nvmrc);
+    const major = nvmrc.split('.')[0] ?? '';
     const engines = (json('package.json').engines as Record<string, string>).node;
-    expect(engines).toContain(`>=${nvmrc.split('.').slice(0, 2).join('.')}.0`);
+    expect(engines).toBe(`>=${nvmrc} <${String(Number(major) + 1)}`);
   });
 
   it('pins an exact pnpm version consistent with engines', () => {
     const pkg = json('package.json');
     const pinned = String(pkg.packageManager);
     expect(pinned).toMatch(/^pnpm@\d+\.\d+\.\d+$/);
-    expect((pkg.engines as Record<string, string>).pnpm).toContain(pinned.slice(5));
+    const major = Number(pinned.slice(5).split('.')[0]);
+    expect((pkg.engines as Record<string, string>).pnpm).toBe(
+      `>=${pinned.slice(5)} <${String(major + 1)}`,
+    );
   });
 
   it('uses only exact dependency versions (no ranges, no "latest")', () => {
@@ -63,6 +69,30 @@ describe('repository invariants (Batch 0)', () => {
         files.some((f) => f.startsWith(`${id}-`)),
         `ADR-${id}`,
       ).toBe(true);
+    }
+  });
+
+  it('keeps the master architecture documents in the repository', () => {
+    for (const f of [
+      'README.md',
+      'blueprint-v1.1.md',
+      'workstream-2-plan.md',
+      'accepted-clarifications.md',
+      'licences.md',
+      'dependency-selection.md',
+    ]) {
+      expect(existsSync(join(root, 'docs', 'architecture', f)), f).toBe(true);
+    }
+  });
+
+  it('keeps the exported master documents byte-for-byte unchanged', () => {
+    const expected: Record<string, string> = {
+      'blueprint-v1.1.md': 'b7d93612419a1d49d7e1d36637b6ac6d238f4eb241f4c852b7bb0756dbd027a7',
+      'workstream-2-plan.md': '3d78c1358d980604146b8c9f30994ffa4d12a10c5f38e027da63644307b22754',
+    };
+    for (const [file, hash] of Object.entries(expected)) {
+      const bytes = readFileSync(join(root, 'docs', 'architecture', file));
+      expect(createHash('sha256').update(bytes).digest('hex'), file).toBe(hash);
     }
   });
 

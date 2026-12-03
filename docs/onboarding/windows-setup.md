@@ -4,14 +4,14 @@ Goal: a working checkout of `dimts-next` on Windows 10 or 11 with no C++ compile
 
 ## 1. Prerequisites
 
-| Tool            | Required version                           | Why                                                    |
-| --------------- | ------------------------------------------ | ------------------------------------------------------ |
-| Git for Windows | any current                                | version control, pre-commit hook                       |
-| Node.js         | 26.13.x (the 26 LTS line, `>=26.13.0 <27`) | pinned in `.nvmrc`, `.node-version` and `package.json` |
-| pnpm            | 12.23.0                                    | pinned in `package.json` (`packageManager`)            |
-| Docker Desktop  | not needed until Batch 1                   | local PostgreSQL and S3-compatible store               |
+| Tool            | Required version                                                                      | Why                                                             |
+| --------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Git for Windows | any current                                                                           | version control, pre-commit hook                                |
+| Node.js         | pin **26.13.1**; any plain 26.x release from 26.13.1 up is accepted (`>=26.13.1 <27`) | pinned in `.nvmrc` and `.node-version`; range in `package.json` |
+| pnpm            | pin **12.23.0**; `>=12.23.0 <13` accepted                                             | pinned in `package.json` (`packageManager`, `engines`)          |
+| Docker Desktop  | not needed until Batch 1                                                              | local PostgreSQL and S3-compatible store                        |
 
-Your current Node (22.x) is **not** accepted: Node 22 leaves support on 30 April 2027, which fails the 12-months-of-support criterion in the plan. The repository refuses it with a clear message.
+Prerelease, nightly and malformed version numbers are always refused, even inside the range. Your current Node (22.x) is **not** accepted: Node 22 leaves support on 30 April 2027, which fails the 12-months-of-support criterion in the plan. The repository refuses it with a clear message.
 
 ## 2. Install the tools
 
@@ -20,7 +20,7 @@ winget install --id Git.Git -e
 winget install --id OpenJS.NodeJS.LTS -e
 ```
 
-Close and reopen PowerShell, then check `node --version` prints `v26.13.x` or newer 26.x. If it prints an older number, a previous Node is earlier on your PATH; uninstall the old one (Settings, Apps) or use a version manager such as fnm.
+Close and reopen PowerShell, then check `node --version` prints `v26.13.1` or a newer 26.x release. If it prints an older number, a previous Node is earlier on your PATH; uninstall the old one (Settings, Apps) or use a version manager such as fnm.
 
 Install pnpm at the pinned version (this is per-user on Windows, under `%AppData%\npm`):
 
