@@ -5,7 +5,13 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/node_modules/**', '**/dist/**', '**/coverage/**', 'pnpm-lock.yaml']),
+  globalIgnores([
+    '.toolchain/**',
+    '**/node_modules/**',
+    '**/dist/**',
+    '**/coverage/**',
+    'pnpm-lock.yaml',
+  ]),
   js.configs.recommended,
   {
     // Plain JavaScript tooling (scripts, config files): Node globals, no type information.

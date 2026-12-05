@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -322,4 +330,86 @@ describe('pre-commit hook', () => {
       ).not.toBe(0);
     },
   );
+});
+
+describe('file names are passed to the scanner in bounded batches', () => {
+  // Fake scanner: records how long each command line was and how many files it received.
+  const RECORDER =
+    "import { appendFileSync } from 'node:fs';" +
+    "const files = process.argv.slice(2).filter((a) => a.includes('__'));" +
+    "const log = new URL('calls.log', import.meta.url);" +
+    'appendFileSync(log, JSON.stringify({ chars: process.argv.slice(1).join(" ").length, n: files.length }) + "\\n");' +
+    'console.log(JSON.stringify(files.map((f) => ({ filePath: f, messages: [] }))));';
+
+  function calls(bin: string): { chars: number; n: number }[] {
+    return readFileSync(join(dirname(bin), 'calls.log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as { chars: number; n: number });
+  }
+
+  function manyFiles(label: string, count: number) {
+    const repo = newRepo(label);
+    for (let i = 0; i < count; i += 1) {
+      write(
+        repo,
+        `dir-${String(i % 7)}/${'long-file-name-'.repeat(3)}${String(i)}.txt`,
+        `note ${String(i)}\n`,
+      );
+    }
+    git(repo, 'add', '-A');
+    return repo;
+  }
+
+  it('never builds a command line near the Windows limit, however many files are staged', () => {
+    const repo = manyFiles('many', 700);
+    const bin = fakeScanner('recorder', RECORDER);
+    const r = scan(repo, '--staged', '--secretlint-bin', bin);
+    expect(r.status).toBe(0);
+    const c = calls(bin);
+    expect(c.length).toBeGreaterThan(3); // 700 long paths cannot fit in one call
+    expect(c.reduce((sum, x) => sum + x.n, 0)).toBe(700); // every file scanned exactly once
+    for (const x of c) expect(x.chars).toBeLessThan(12000); // far below the ~32,000 limit
+  });
+
+  it('honours a smaller batch size and still scans every file once', () => {
+    const repo = manyFiles('small', 40);
+    const bin = fakeScanner('recorder-small', RECORDER);
+    const r = scan(repo, '--staged', '--secretlint-bin', bin, '--batch-chars', '700');
+    expect(r.status).toBe(0);
+    const c = calls(bin);
+    expect(c.length).toBeGreaterThan(5);
+    expect(c.reduce((sum, x) => sum + x.n, 0)).toBe(40);
+  });
+
+  it('finds a secret that falls in a later batch (real scanner)', () => {
+    const repo = manyFiles('later', 25);
+    write(repo, 'zzz-last.txt', SECRET_LINE);
+    git(repo, 'add', '-A');
+    const r = scan(repo, '--staged', '--batch-chars', '600');
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('"zzz-last.txt"');
+    expect(r.scratchLeft).toEqual([]);
+  });
+
+  it('fails closed when the scanner breaks part-way through the batches', () => {
+    const repo = manyFiles('midfail', 30);
+    const bin = fakeScanner(
+      'midfail',
+      "import { existsSync, writeFileSync } from 'node:fs';" +
+        "const flag = new URL('seen', import.meta.url);" +
+        'const files = process.argv.slice(2).filter((a) => a.includes("__"));' +
+        'if (existsSync(flag)) process.exit(3);' +
+        'writeFileSync(flag, "1");' +
+        'console.log(JSON.stringify(files.map((f) => ({ filePath: f, messages: [] }))));',
+    );
+    const r = scan(repo, '--staged', '--secretlint-bin', bin, '--batch-chars', '600');
+    expect(r.status).toBe(2);
+    expect(r.scratchLeft).toEqual([]);
+  });
+
+  it('rejects an invalid --batch-chars value', () => {
+    const repo = manyFiles('badbudget', 2);
+    expect(scan(repo, '--staged', '--batch-chars', '0').status).toBe(2);
+  });
 });

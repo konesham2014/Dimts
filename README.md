@@ -6,13 +6,17 @@ Master design (version-controlled here, with the precedence order): [docs/archit
 
 ## Quick start (Windows PowerShell)
 
-Full guide: [docs/onboarding/windows-setup.md](docs/onboarding/windows-setup.md).
+Dimts uses its **own** Node.js and pnpm, installed inside this folder (`.toolchain`). Your existing Node.js, npm and pnpm are never touched, nothing needs administrator rights, and no permanent PATH or execution-policy change is made. Full guide: [docs/onboarding/windows-setup.md](docs/onboarding/windows-setup.md).
 
 ```powershell
-node scripts/check-prereqs.mjs        # names anything missing
+cd C:\Mine\dimts-next
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass   # this window only
+.\scripts\setup-toolchain.ps1          # first time only: portable Node 26.13.1 + pnpm 12.23.0 into .toolchain
+. .\scripts\activate-toolchain.ps1     # every new window: puts them first on PATH for this window only
+node scripts/check-prereqs.mjs         # names anything missing
 pnpm install --frozen-lockfile
-pnpm hooks:install                    # repository-local git hook (secret scan)
-pnpm verify                           # type check, lint, format, boundaries, tests, secrets
+pnpm hooks:install                     # repository-local git hook (secret scan)
+pnpm verify                            # type check, lint, format, boundaries, tests, secrets
 ```
 
 ## Commands
@@ -37,14 +41,15 @@ docs/architecture/        master design (blueprint, plan, accepted clarification
 docs/onboarding/          Windows setup
 docs/port-ledger.md       what was ported from the prototype, and how it was checked
 packages/config/          shared ESLint config and repository-invariant tests
-scripts/                  prerequisite check, verify, secret scan (plain Node, no dependencies)
+scripts/                  isolated-toolchain setup and activation (PowerShell), prerequisite check, verify, secret scan
+toolchain.json            pinned portable Node.js (with official checksum) and pnpm versions
 ```
 
 Packages and apps are created by the batch that first needs them, never earlier.
 
 ## Safeguards
 
-- Node and pnpm versions are pinned; a wrong runtime is refused at install (`engine-strict`) and by `pnpm verify`.
+- Node and pnpm are pinned and installed only inside the repository (`.toolchain`, ignored by Git); a wrong runtime is refused at install (`engine-strict`) and by `pnpm verify`.
 - Dependency install scripts are disabled (`ignore-scripts=true`); the allow-list is empty.
 - Exact dependency versions and a committed lockfile.
 - `.env` files, keys and certificates are git-ignored; a secret scanner runs before every commit on the exact staged content, with its rules fixed in the script, and refuses the commit if anything goes wrong.

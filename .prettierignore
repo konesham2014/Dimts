@@ -7,3 +7,6 @@ pnpm-lock.yaml
 docs/architecture/blueprint-v1.1.md
 docs/architecture/workstream-2-plan.md
 docs/architecture/accepted-clarifications.md
+
+# Isolated portable toolchain (binaries and downloads)
+.toolchain

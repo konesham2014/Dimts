@@ -34,6 +34,7 @@ The next consolidated blueprint revision (v1.2) has not been written. Until it i
 Known limitations of the export (the originals are unchanged):
 
 - **Diagrams were not exported.** The export replaces each embedded diagram with a text placeholder: two in v1.1 (system architecture, line 198; roadmap, line 704) and one in the plan (corrected roadmap dependencies, line 80). The tables beside them carry the same content (the plan says its roadmap diagram is drawn from its table). Original diagrams: v1.1 https://claude.ai/artifact/LeqzU3MzbCmJtX9W3xkWBH and plan https://claude.ai/artifact/JAPrWF19doFa5Z87tU6BpE.
+- **Original PDFs are not included because none were available** in the build environment. If you have them, please supply: `Dimts Phase 0 Architecture Blueprint v1.1.pdf` and `Dimts Workstream 2 Engineering Plan and Blueprint Corrections.pdf` (the exact names the document service uses for its PDF export). The only PDF received was `Dimts_Africa_Blueprint_Payments_Currency_Cancellation_Claude_Code_v3.pdf`, your earlier requirements document, which is a different document and is not part of this set.
 - A date and an author mention in each header are kept as plain text.
 - The plan's own text still says "Dependencies only point down this table" in C2; clarification 5 corrects the wording as described above.
 

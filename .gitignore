@@ -1,5 +1,9 @@
+# Isolated portable Node.js, local pnpm and downloads (created by scripts/setup-toolchain.ps1)
+.toolchain/
+
 node_modules/
 dist/
+.vitest/
 coverage/
 *.tsbuildinfo
 .turbo/

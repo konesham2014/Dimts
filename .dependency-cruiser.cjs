@@ -169,6 +169,6 @@ module.exports = {
   options: {
     doNotFollow: { path: 'node_modules' },
     tsPreCompilationDeps: true,
-    exclude: { path: ['^node_modules/', '(^|/)dist/', '^coverage/'] },
+    exclude: { path: ['^\\.toolchain/', '^node_modules/', '(^|/)dist/', '^coverage/'] },
   },
 };

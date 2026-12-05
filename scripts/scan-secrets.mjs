@@ -5,7 +5,7 @@
 //   node scripts/scan-secrets.mjs            every file in the index (used by `pnpm verify`)
 //
 // Test/diagnostic options: --repo <dir> (scan that Git repository instead of this one),
-// --secretlint-bin <path> (use a different scanner executable).
+// --secretlint-bin <path> (use a different scanner executable), --batch-chars <n> (smaller batches).
 //
 // Exit codes: 0 clean, 1 secret found, 2 scanner or Git error. Every error path fails closed:
 // if anything cannot be read, validated or understood, the commit is refused.
@@ -38,6 +38,9 @@ const IGNORED_PATHS = /** @type {string[]} */ ([]);
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const KNOWN_MODES = new Set(['100644', '100755', '120000']);
 const MAX_BYTES = 256 * 1024 * 1024;
+/** Characters of file arguments per scanner run (Windows limit is ~32,000 for the whole command). */
+const MAX_ARGV_CHARS = 8000;
+const MAX_FILES_PER_BATCH = 200;
 
 class ScanError extends Error {}
 
@@ -127,6 +130,31 @@ function indexEntries(repo) {
   return entries;
 }
 
+/**
+ * Splits arguments into batches no larger than `maxChars` (counting a few extra characters per
+ * argument for quoting and separators) or `maxFiles`; an oversized single argument gets its own.
+ * @param {string[]} items @param {number} maxChars @param {number} maxFiles
+ */
+function makeBatches(items, maxChars, maxFiles) {
+  /** @type {string[][]} */
+  const batches = [];
+  /** @type {string[]} */
+  let current = [];
+  let size = 0;
+  for (const item of items) {
+    const cost = item.length + 3;
+    if (current.length > 0 && (size + cost > maxChars || current.length >= maxFiles)) {
+      batches.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(item);
+    size += cost;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
+
 /** @returns {number} exit code; throws ScanError on any error */
 function scan() {
   const repo = flagValue('--repo') ?? here;
@@ -155,54 +183,67 @@ function scan() {
       names.set(file, entry.path);
     });
 
-    const r = spawnSync(
-      process.execPath,
-      [
-        bin,
-        '--secretlintrcJSON',
-        SECRETLINT_CONFIG,
-        '--format',
-        'json',
-        '--no-color',
-        '--no-glob',
-        '--no-gitignore',
-        ...names.keys(),
-      ],
-      { cwd: work, encoding: 'utf8', maxBuffer: MAX_BYTES, timeout: 300_000 },
-    );
-    if (r.error) fail(`could not run the scanner: ${r.error.message}`);
-    if (r.status !== 0 && r.status !== 1) {
-      fail(`scanner exited with ${String(r.status)}${r.signal ? ` (${r.signal})` : ''}`);
-    }
-
-    /** @type {unknown} */
-    let report;
-    try {
-      report = JSON.parse(r.stdout);
-    } catch {
-      fail('scanner output was not valid JSON');
-    }
-    if (!Array.isArray(report)) fail('scanner output had an unexpected shape');
-    if (report.length !== names.size)
-      fail(`scanner reported ${report.length} of ${names.size} files`);
+    // Files are passed to the scanner in bounded batches so the command line can never exceed an
+    // operating-system limit (Windows allows about 32,000 characters). A single oversized path
+    // still forms a batch of its own. Every batch is validated exactly like a single run.
+    const budget = Number(flagValue('--batch-chars') ?? MAX_ARGV_CHARS);
+    if (!Number.isInteger(budget) || budget < 1) fail('--batch-chars must be a positive integer');
+    const batches = makeBatches([...names.keys()], budget, MAX_FILES_PER_BATCH);
 
     let findings = 0;
-    const seen = new Set();
-    for (const item of report) {
-      const original = names.get(String(item?.filePath));
-      if (original === undefined || !Array.isArray(item.messages))
-        fail('scanner output had an unexpected shape');
-      seen.add(original);
-      for (const msg of item.messages) {
-        findings += 1;
-        const line = String(msg?.loc?.start?.line ?? '?');
-        console.error(
-          `SECRET: ${show(original)} line ${line} (${String(msg?.messageId ?? msg?.ruleId ?? 'rule')})`,
-        );
+    for (const batch of batches) {
+      const batchNames = new Set(batch);
+      const r = spawnSync(
+        process.execPath,
+        [
+          bin,
+          '--secretlintrcJSON',
+          SECRETLINT_CONFIG,
+          '--format',
+          'json',
+          '--no-color',
+          '--no-glob',
+          '--no-gitignore',
+          ...batch,
+        ],
+        { cwd: work, encoding: 'utf8', maxBuffer: MAX_BYTES, timeout: 300_000 },
+      );
+      if (r.error) fail(`could not run the scanner: ${r.error.message}`);
+      if (r.status !== 0 && r.status !== 1) {
+        fail(`scanner exited with ${String(r.status)}${r.signal ? ` (${r.signal})` : ''}`);
       }
+
+      /** @type {unknown} */
+      let report;
+      try {
+        report = JSON.parse(r.stdout);
+      } catch {
+        fail('scanner output was not valid JSON');
+      }
+      if (!Array.isArray(report)) fail('scanner output had an unexpected shape');
+      if (report.length !== batchNames.size)
+        fail(`scanner reported ${report.length} of ${batchNames.size} files`);
+
+      let batchFindings = 0;
+      const seen = new Set();
+      for (const item of report) {
+        const key = String(item?.filePath);
+        const original = batchNames.has(key) ? names.get(key) : undefined;
+        if (original === undefined || !Array.isArray(item.messages))
+          fail('scanner output had an unexpected shape');
+        seen.add(key);
+        for (const msg of item.messages) {
+          batchFindings += 1;
+          const line = String(msg?.loc?.start?.line ?? '?');
+          console.error(
+            `SECRET: ${show(original)} line ${line} (${String(msg?.messageId ?? msg?.ruleId ?? 'rule')})`,
+          );
+        }
+      }
+      if (seen.size !== batchNames.size) fail('scanner did not report on every file');
+      if ((r.status === 1) !== batchFindings > 0) fail('scanner exit status and report disagree');
+      findings += batchFindings;
     }
-    if (seen.size !== names.size) fail('scanner did not report on every file');
-    if ((r.status === 1) !== findings > 0) fail('scanner exit status and report disagree');
 
     if (findings > 0) {
       console.error(
