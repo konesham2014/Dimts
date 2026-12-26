@@ -27,3 +27,27 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Database dumps, local database files and data folders (never commit real data)
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+*.pglite
+pgdata/
+postgres-data/
+.data/
+data/
+
+# Credentials and cloud/SSH configuration
+secrets/
+.aws/
+.ssh/
+.gcloud/
+*.keystore
+*.jks
+*.crt
+.netrc
+.npmrc.local
